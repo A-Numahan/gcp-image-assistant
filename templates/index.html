@@ -1,0 +1,147 @@
+{% extends "app/plugins/templates/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ plugin_url }}style.css?v=0.1.19">
+
+<div id="gcpia-app" class="gcpia-app">
+    {% csrf_token %}
+    <div class="gcpia-header">
+        <div>
+            <h3><i class="fa fa-crosshairs"></i> {% trans "GCP Image Assistant" %}</h3>
+            <p class="text-muted">{% trans "Rank likely images from camera GPS, click the GCP pixel, then export an ODM-compatible gcp_list.txt." %}</p>
+        </div>
+        <div class="gcpia-header-actions">
+            <button id="gcpia-export" type="button" class="btn btn-success" disabled>
+                <i class="fa fa-download"></i> {% trans "Export gcp_list.txt" %}
+            </button>
+        </div>
+    </div>
+
+    <div id="gcpia-alert" class="alert" role="alert" style="display:none;"></div>
+
+    <div class="gcpia-setup panel panel-default">
+        <div class="panel-heading"><strong>1. {% trans "Load control points and images" %}</strong></div>
+        <div class="panel-body">
+            <div class="row">
+                <div class="col-md-4 gcpia-setup-column">
+                    <label for="gcpia-srs">{% trans "GCP coordinate system" %}</label>
+                    <div class="btn-group btn-group-sm gcpia-crs-quick" role="group" aria-label="Common coordinate systems">
+                        <button type="button" class="btn btn-default" data-gcpia-srs="EPSG:32647">UTM 47N</button>
+                        <button type="button" class="btn btn-default" data-gcpia-srs="EPSG:32648">UTM 48N</button>
+                        <button type="button" class="btn btn-default" data-gcpia-srs="EPSG:4326">Lat/Lon</button>
+                    </div>
+                    <input id="gcpia-srs" class="form-control input-sm" list="gcpia-srs-list" value="EPSG:4326" placeholder="EPSG code or PROJ string">
+                    <datalist id="gcpia-srs-list">
+                        <option value="EPSG:32647">WGS84 / UTM zone 47N</option>
+                        <option value="EPSG:32648">WGS84 / UTM zone 48N</option>
+                        <option value="EPSG:4326">WGS84 longitude / latitude</option>
+                    </datalist>
+                    <p id="gcpia-srs-help" class="help-block gcpia-compact-help">{% trans "For EPSG:4326 use longitude as X and latitude as Y." %}</p>
+
+                    <label for="gcpia-gcp-file" class="btn btn-primary gcpia-file-button">
+                        <i class="fa fa-map-marker"></i> {% trans "Choose GCP file" %}
+                    </label>
+                    <input id="gcpia-gcp-file" class="gcpia-hidden-file" type="file" accept=".txt,.csv,.tsv,text/plain,text/csv">
+                    <div id="gcpia-gcp-summary" class="gcpia-load-status">{% trans "No GCP file loaded" %}</div>
+
+                    <details class="gcpia-paste">
+                        <summary>{% trans "Paste coordinates instead" %}</summary>
+                        <textarea id="gcpia-gcp-text" class="form-control" rows="5" placeholder="name,longitude,latitude,z&#10;GCP01,100.501234,13.751234,12.40"></textarea>
+                        <button id="gcpia-load-text" type="button" class="btn btn-sm btn-primary">{% trans "Load pasted coordinates" %}</button>
+                    </details>
+                </div>
+
+                <div class="col-md-5 gcpia-setup-column">
+                    <label>{% trans "Drone images" %}</label>
+                    <label for="gcpia-images" class="btn btn-primary gcpia-file-button">
+                        <i class="fa fa-images"></i> {% trans "Choose drone images" %}
+                    </label>
+                    <input id="gcpia-images" class="gcpia-hidden-file" type="file" accept="image/jpeg,image/tiff,.jpg,.jpeg,.tif,.tiff" multiple>
+                    <div id="gcpia-image-summary" class="gcpia-summary-box">{% trans "No images loaded" %}</div>
+                    <div id="gcpia-progress" class="progress gcpia-progress" style="display:none;">
+                        <div class="progress-bar" role="progressbar" style="width:0%"></div>
+                    </div>
+                    <p class="help-block">{% trans "Images stay in this browser. Only GCP coordinates are sent to this WebODM server when CRS conversion is needed." %}</p>
+                </div>
+
+                <div class="col-md-3 gcpia-setup-column">
+                    <details class="gcpia-advanced-settings">
+                        <summary><i class="fa fa-sliders"></i> {% trans "Advanced ranking settings" %}</summary>
+                        <div class="gcpia-settings-grid">
+                            <label>{% trans "Candidate images" %}<input id="gcpia-top-n" class="form-control input-sm" type="number" min="1" max="100" value="12"></label>
+                            <label>{% trans "Flight height AGL (m)" %}<input id="gcpia-agl" class="form-control input-sm" type="number" min="1" max="10000" value="80"></label>
+                            <label>{% trans "Camera HFOV (°)" %}<input id="gcpia-hfov" class="form-control input-sm" type="number" min="10" max="170" value="74"></label>
+                            <label>{% trans "Maximum distance (m)" %}<input id="gcpia-max-distance" class="form-control input-sm" type="number" min="0" value="0" title="0 = no hard filter"></label>
+                        </div>
+                        <button id="gcpia-reset-settings" type="button" class="btn btn-xs btn-default gcpia-reset-settings"><i class="fa fa-undo"></i> {% trans "Recommended defaults" %}</button>
+                        <p class="help-block gcpia-compact-help">{% trans "Normally you do not need to change these values. Maximum distance 0 means no hard cutoff." %}</p>
+                    </details>
+                    <div class="gcpia-default-note"><i class="fa fa-check-circle"></i> {% trans "Recommended defaults are ready" %}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="gcpia-workspace" class="gcpia-workspace" style="display:none;">
+        <aside class="gcpia-gcp-panel panel panel-default">
+            <div class="panel-heading gcpia-nav-heading">
+                <button id="gcpia-prev-gcp" class="btn btn-xs btn-default" title="Previous GCP"><i class="fa fa-chevron-left"></i></button>
+                <strong id="gcpia-current-gcp">GCP</strong>
+                <button id="gcpia-next-gcp" class="btn btn-xs btn-default" title="Next GCP"><i class="fa fa-chevron-right"></i></button>
+            </div>
+            <div id="gcpia-gcp-coords" class="gcpia-gcp-coords"></div>
+            <div class="gcpia-point-type-tools">
+                <button id="gcpia-all-gcp" type="button" class="btn btn-xs btn-primary">{% trans "All GCP" %}</button>
+                <button id="gcpia-all-chk" type="button" class="btn btn-xs btn-warning">{% trans "All CHK" %}</button>
+            </div>
+            <div id="gcpia-minimap" class="gcpia-minimap" title="Click a point to select it"></div>
+            <div class="gcpia-map-legend"><span class="gcpia-legend-gcp"></span> GCP <span class="gcpia-legend-chk"></span> CHK</div>
+            <div id="gcpia-gcp-list" class="gcpia-gcp-list"></div>
+        </aside>
+
+        <main class="gcpia-image-panel panel panel-default">
+            <div class="panel-heading gcpia-image-toolbar">
+                <div>
+                    <strong id="gcpia-current-image">{% trans "Select a candidate image" %}</strong>
+                    <span id="gcpia-current-meta" class="text-muted"></span>
+                </div>
+                <div>
+                    <button id="gcpia-remove-observation" type="button" class="btn btn-xs btn-danger" disabled><i class="fa fa-times"></i> {% trans "Remove point" %}</button>
+                    <button id="gcpia-zoom-out" type="button" class="btn btn-xs btn-default" title="Zoom out"><i class="fa fa-search-minus"></i></button>
+                    <span id="gcpia-zoom-label">1×</span>
+                    <button id="gcpia-zoom-in" type="button" class="btn btn-xs btn-default" title="Zoom in"><i class="fa fa-search-plus"></i></button>
+                </div>
+            </div>
+            <div id="gcpia-image-stage" class="gcpia-image-stage">
+                <div id="gcpia-empty-stage" class="gcpia-empty-stage">
+                    <i class="fa fa-mouse-pointer fa-3x"></i>
+                    <p>{% trans "Load GCPs and geotagged images, then choose a candidate." %}</p>
+                </div>
+                <div id="gcpia-image-wrap" class="gcpia-image-wrap" style="display:none;">
+                    <img id="gcpia-image" alt="Candidate image" draggable="false">
+                    <svg id="gcpia-epipolar-overlay" class="gcpia-epipolar-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" style="display:none;"><line id="gcpia-epipolar-line"></line></svg>
+                    <span id="gcpia-search-window" class="gcpia-search-window" style="display:none;"></span>
+                    <span id="gcpia-estimate-marker" class="gcpia-estimate-marker" style="display:none;"><span>{% trans "Estimated" %}</span></span>
+                    <span id="gcpia-marker" class="gcpia-marker" style="display:none;"></span>
+                </div>
+            </div>
+            <div class="gcpia-stage-help"><i class="fa fa-info-circle"></i> {% trans "Yellow = GPS estimate, blue = epipolar guide after one mark, green = 3D reprojection after two or more marks. Always click the exact GCP to save it (red). Drag to pan; wheel zooms at the cursor. Hold Shift for fine zoom." %}</div>
+        </main>
+
+        <aside class="gcpia-candidate-panel panel panel-default">
+            <div class="panel-heading"><strong>{% trans "Candidate images" %}</strong> <span id="gcpia-candidate-count" class="badge">0</span></div>
+            <div id="gcpia-candidates" class="gcpia-candidates"></div>
+        </aside>
+    </div>
+
+    <div id="gcpia-observation-summary" class="panel panel-default" style="display:none;">
+        <div class="panel-heading"><strong>{% trans "Observation coverage" %}</strong></div>
+        <div class="panel-body"><div id="gcpia-coverage"></div></div>
+    </div>
+</div>
+
+<script src="{{ plugin_url }}assistant-core.js?v=0.1.19"></script>
+<script src="{{ plugin_url }}app.js?v=0.1.19"></script>
+{% endblock %}
+

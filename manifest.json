@@ -1,0 +1,14 @@
+{
+  "name": "GCP Image Assistant",
+  "webodmMinVersion": "2.9.4",
+  "description": "Ranks GCP candidate images and guides marking with GPS/orientation, epipolar geometry and multi-view triangulation before exporting ODM gcp_list.txt files.",
+  "version": "0.1.19",
+  "author": "AODM",
+  "email": "",
+  "repository": "",
+  "tags": ["gcp", "images", "georeferencing", "gps"],
+  "homepage": "",
+  "experimental": true,
+  "deprecated": false
+}
+
