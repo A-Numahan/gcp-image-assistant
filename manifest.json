@@ -5,9 +5,9 @@
   "version": "0.1.19",
   "author": "AODM",
   "email": "",
-  "repository": "",
+  "repository": "https://github.com/A-Numahan/gcp-image-assistant",
   "tags": ["gcp", "images", "georeferencing", "gps"],
-  "homepage": "",
+  "homepage": "https://github.com/A-Numahan/gcp-image-assistant",
   "experimental": true,
   "deprecated": false
 }
