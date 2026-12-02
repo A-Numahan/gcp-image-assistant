@@ -8,19 +8,27 @@ The plugin is designed for straightforward installation and keeps selected drone
 
 ### Add the plugin in WebODM
 
-![Add GCP Image Assistant in WebODM](docs/images/add-plugin.png)
+<p align="center">
+  <img src="docs/images/add-plugin.png" alt="Add GCP Image Assistant in WebODM">
+</p>
 
 ### Basic commands
 
-![GCP Image Assistant basic commands](docs/images/basic-command.png)
+<p align="center">
+  <img src="docs/images/basic-command.png" alt="GCP Image Assistant basic commands">
+</p>
 
 ### GCP input format
 
-![Supported GCP coordinate format](docs/images/gcp-format.png)
+<p align="center">
+  <img src="docs/images/gcp-format.png" alt="Supported GCP coordinate format">
+</p>
 
 ### Tool description
 
-![GCP Image Assistant tool description](docs/images/tool-description.png)
+<p align="center">
+  <img src="docs/images/tool-description.png" alt="GCP Image Assistant tool description">
+</p>
 
 Demo videos are stored with Git Large File Storage (Git LFS):
 
